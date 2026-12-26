@@ -1,0 +1,49 @@
+name: Update Profile Date & Time
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-datetime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update timestamp in README.md
+        run: |
+          python3 - <<'PY'
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          import re
+
+          now = datetime.now(ZoneInfo("Europe/Istanbul")).strftime("%Y-%m-%d · %H:%M UTC+3 (Istanbul)")
+          replacement = f"<!-- DATETIME:START -->\n`{now}`\n<!-- DATETIME:END -->"
+
+          with open("README.md", "r", encoding="utf-8") as f:
+              content = f.read()
+
+          updated = re.sub(
+              r"<!-- DATETIME:START -->.*?<!-- DATETIME:END -->",
+              replacement,
+              content,
+              flags=re.DOTALL,
+          )
+
+          with open("README.md", "w", encoding="utf-8") as f:
+              f.write(updated)
+          PY
+
+      - name: Commit and push if changed
+        run: |
+          if ! git diff --quiet README.md; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add README.md
+            git commit -m "chore: update date and time"
+            git push
+          fi
